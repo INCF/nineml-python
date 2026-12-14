@@ -290,10 +290,12 @@ class ArrayValue(BaseValue):
             ('...' if len(self) >= 5 else ''))
 
     def inverse(self):
-        try:
+        # ArrayValues read from file hold a plain list rather than a NumPy
+        # array, so check the type explicitly instead of relying on the
+        # exception that a list raises (TypeError, not AttributeError)
+        if isinstance(self._values, numpy.ndarray):
             return ArrayValue(1.0 / self._values)
-        except AttributeError:
-            return ArrayValue(1.0 / v for v in self._values)
+        return ArrayValue([1.0 / v for v in self._values])
 
     def serialize_node(self, node, **options):  # @UnusedVariable
         if self._datafile is None:
@@ -468,33 +470,32 @@ class ArrayValue(BaseValue):
         except AttributeError:
             return ArrayValue([abs(v) for v in self._values])
 
+    # Lists define __lt__ etc. too (returning NotImplemented for a float), so
+    # the NumPy case has to be detected explicitly rather than by catching an
+    # AttributeError
     @parse_float_operand
     def __lt__(self, other):
-        try:
-            return ArrayValue(self._values.__lt__(other))
-        except AttributeError:
-            return ArrayValue([v < other for v in self._values])
+        if isinstance(self._values, numpy.ndarray):
+            return ArrayValue(self._values < other)
+        return ArrayValue([v < other for v in self._values])
 
     @parse_float_operand
     def __le__(self, other):
-        try:
-            return ArrayValue(self._values.__le__(other))
-        except AttributeError:
-            return ArrayValue([v <= other for v in self._values])
+        if isinstance(self._values, numpy.ndarray):
+            return ArrayValue(self._values <= other)
+        return ArrayValue([v <= other for v in self._values])
 
     @parse_float_operand
     def __ge__(self, other):
-        try:
-            return ArrayValue(self._values.__ge__(other))
-        except AttributeError:
-            return ArrayValue([v >= other for v in self._values])
+        if isinstance(self._values, numpy.ndarray):
+            return ArrayValue(self._values >= other)
+        return ArrayValue([v >= other for v in self._values])
 
     @parse_float_operand
     def __gt__(self, other):
-        try:
-            return ArrayValue(self._values.__gt__(other))
-        except AttributeError:
-            return ArrayValue([v > other for v in self._values])
+        if isinstance(self._values, numpy.ndarray):
+            return ArrayValue(self._values > other)
+        return ArrayValue([v > other for v in self._values])
 
 
 class RandomDistributionValue(BaseValue):

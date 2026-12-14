@@ -9,7 +9,9 @@ import math
 from nineml.values import SingleValue, ArrayValue
 from operator import (
     add, sub, mul, truediv, pow, floordiv, mod, neg, iadd,
-    ifloordiv, imod, imul, ipow, isub, itruediv, and_, or_, inv)
+    ifloordiv, imod, imul, ipow, isub, itruediv, and_, or_, inv,
+    lt, le, ge, gt)
+import nineml
 from nineml.utils.comprehensive_example import instances_of_all_types
 import numpy as np  # This is only imported here in the test as it is not dependency
 from sympy import sympify, Basic as SympyBaseClass, Symbol
@@ -305,6 +307,40 @@ class TestValues(unittest.TestCase):
                 array_val = vv_result
                 np_array_val = nv_result
                 np_val = np_result
+
+    def test_array_value_comparisons_and_inverse(self):
+        # ArrayValues read from file are backed by a plain list instead of a
+        # NumPy array, so check both kinds give the same results
+        comparisons = [lt, le, ge, gt]
+        for array_val in array_values:
+            np_val = np.asarray(array_val)
+            for val in single_values:
+                for op in comparisons:
+                    op_str = "{}({}, {})".format(op.__name__, array_val, val)
+                    result = op(array_val, val)
+                    self.assertIsInstance(
+                        result, ArrayValue,
+                        op_str + " did not return an ArrayValue")
+                    self.assertTrue(
+                        all(np.asarray(result) == op(np_val, float(val))),
+                        op_str + " not equal between array value and numpy")
+            if all(np_val != 0.0):
+                inverted = array_val.inverse()
+                self.assertIsInstance(inverted, ArrayValue)
+                self.assertTrue(
+                    all(np.asarray(inverted) == 1.0 / np_val),
+                    "inverse of {} not equal between array value and numpy"
+                    .format(array_val))
+
+    def test_array_value_read_from_file(self):
+        array_val = ArrayValue([1.0, 2.0, 4.0])
+        xml = nineml.serialize(array_val, format='xml', version=2.0)
+        read_val = nineml.unserialize(xml, ArrayValue, format='xml',
+                                      version=2.0)
+        self.assertTrue(all(np.asarray(read_val < 3) == [1.0, 1.0, 0.0]))
+        self.assertTrue(all(np.asarray(read_val >= 2) == [0.0, 1.0, 1.0]))
+        self.assertTrue(
+            all(np.asarray(read_val.inverse()) == [1.0, 0.5, 0.25]))
 
 
 class TestExpressions(unittest.TestCase):
