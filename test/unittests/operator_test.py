@@ -15,6 +15,7 @@ import numpy as np  # This is only imported here in the test as it is not depend
 from sympy import sympify, Basic as SympyBaseClass, Symbol
 from nineml.abstraction.expressions import Expression, Alias
 from nineml import units as un
+from nineml.exceptions import NineMLDimensionError
 
 INCR = 0.01
 NUM_VALUES = 10
@@ -616,3 +617,25 @@ class TestQuantities(unittest.TestCase):
         self.assertEqual(un.s * SingleValue(10.0), un.Quantity(10.0, un.s))
         self.assertEqual(SingleValue(10.0) / un.s, un.Quantity(10.0, un.Hz))
         self.assertEqual(un.s / SingleValue(10.0), un.Quantity(0.1, un.s))
+
+    def test_dimensionless_quantity_op_number(self):
+        qty = un.Quantity(3.0, un.unitless)
+        for num in (2, 2.0):
+            self.assertEqual(num + qty, un.Quantity(5.0, un.unitless))
+            self.assertEqual(num - qty, un.Quantity(-1.0, un.unitless))
+        for num in (2, 2.0, SingleValue(2.0)):
+            self.assertEqual(qty + num, un.Quantity(5.0, un.unitless))
+            self.assertEqual(qty - num, un.Quantity(1.0, un.unitless))
+            self.assertTrue(qty > num)
+            self.assertTrue(qty >= num)
+            self.assertFalse(qty < num)
+            self.assertFalse(qty <= num)
+        # Numbers can still only be added to dimensionless quantities
+        with self.assertRaises(NineMLDimensionError):
+            un.Quantity(3.0, un.mV) + 2.0
+
+    def test_quantity_div_int(self):
+        self.assertEqual(un.Quantity(3.0, un.mV) / 2,
+                         un.Quantity(1.5, un.mV))
+        self.assertEqual(un.Quantity(3.0, un.mV) / 2,
+                         un.Quantity(3.0, un.mV) / 2.0)
