@@ -529,7 +529,7 @@ class Quantity(AnnotatedNineMLObject):
         try:
             return Quantity(self.value / qty.value, self.units / qty.units)
         except AttributeError:
-            if isinstance(qty, float):
+            if isinstance(qty, (float, int)):
                 return Quantity(self.value / qty, self.units)
             else:
                 return Quantity(self.value, self.units / qty)  # If qty is a Unit @IgnorePep8
@@ -544,7 +544,7 @@ class Quantity(AnnotatedNineMLObject):
         return self.__add__(qty)
 
     def __rsub__(self, qty):
-        return self._scaled_value(qty) - self._value
+        return Quantity(self._scaled_value(qty) - self._value, self.units)
 
     def __rmul__(self, qty):
         return self.__mul__(qty)
@@ -585,7 +585,9 @@ class Quantity(AnnotatedNineMLObject):
             return qty.value * 10 ** (self.units.power - qty.units.power)
         except AttributeError:
             if self.units == unitless:
-                return float(qty.value)
+                # qty is a plain number (or a SingleValue) rather than a
+                # Quantity, so it has no 'units' to scale by
+                return float(getattr(qty, 'value', qty))
             else:
                 raise NineMLDimensionError(
                     "Can only add/subtract numbers from dimensionless "
